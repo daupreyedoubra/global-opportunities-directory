@@ -3,3 +3,4 @@ node_modules/
 .DS_Store
 atlas/.next/
 atlas/node_modules/
+atlas/out/
