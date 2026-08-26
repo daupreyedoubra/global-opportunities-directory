@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countriesInRegion } from "../countries";
+import { COUNTRIES, countriesInRegion } from "../countries";
 import { getStats, isLearned, recordAnswer, reviewQueue } from "../memory";
 import { createRng } from "../random";
 import {
@@ -86,7 +86,7 @@ describe("selectBatch", () => {
 describe("the study phase", () => {
   it("shows one card per country, then starts the quiz", () => {
     const random = rng();
-    let session = startSession({ region: "west", progress: {} });
+    let session = startSession({ scope: "west", progress: {} });
     expect(session.phase).toBe("study");
     expect(session.studyIndex).toBe(0);
     expect(session.current).toBeNull();
@@ -105,13 +105,13 @@ describe("the study phase", () => {
 
 describe("the quiz loop", () => {
   it("asks about ten items — five countries, both types", () => {
-    const session = beginQuiz(startSession({ region: "west", progress: {} }), rng());
+    const session = beginQuiz(startSession({ scope: "west", progress: {} }), rng());
     expect(sessionQueue(session)).toHaveLength(10);
     expect(sessionTotals(session)).toEqual({ learned: 0, total: 10 });
   });
 
   it("only ever asks about the batch", () => {
-    const session = beginQuiz(startSession({ region: "east", progress: {} }), rng());
+    const session = beginQuiz(startSession({ scope: "east", progress: {} }), rng());
     const batchIds = new Set(session.batch.map((c) => c.id));
     const random = rng();
 
@@ -124,7 +124,7 @@ describe("the quiz loop", () => {
   });
 
   it("completes in exactly twenty questions when every answer is right", () => {
-    const session = beginQuiz(startSession({ region: "west", progress: {} }), rng());
+    const session = beginQuiz(startSession({ scope: "west", progress: {} }), rng());
     const { session: finished, steps } = play(session, () => true);
 
     expect(finished.phase).toBe("complete");
@@ -136,7 +136,7 @@ describe("the quiz loop", () => {
   });
 
   it("does not finish on a single correct pass", () => {
-    const session = beginQuiz(startSession({ region: "west", progress: {} }), rng());
+    const session = beginQuiz(startSession({ scope: "west", progress: {} }), rng());
     const random = rng();
     let current = session;
 
@@ -150,7 +150,7 @@ describe("the quiz loop", () => {
   });
 
   it("sends a wrong answer back to the queue", () => {
-    const session = beginQuiz(startSession({ region: "west", progress: {} }), rng());
+    const session = beginQuiz(startSession({ scope: "west", progress: {} }), rng());
     const random = rng();
 
     // Get one item to a streak of one.
@@ -181,7 +181,7 @@ describe("the quiz loop", () => {
   });
 
   it("still terminates when the first answer to everything is wrong", () => {
-    const session = beginQuiz(startSession({ region: "west", progress: {} }), rng());
+    const session = beginQuiz(startSession({ scope: "west", progress: {} }), rng());
     const missed = new Set<string>();
     const { session: finished } = play(session, (current) => {
       const key = `${current.current!.countryId}:${current.current!.type}`;
@@ -197,7 +197,7 @@ describe("the quiz loop", () => {
   });
 
   it("never repeats the correct slot between consecutive questions", () => {
-    const session = beginQuiz(startSession({ region: "west", progress: {} }), rng());
+    const session = beginQuiz(startSession({ scope: "west", progress: {} }), rng());
     const random = rng();
     let current = session;
     let previous: number | undefined;
@@ -211,7 +211,7 @@ describe("the quiz loop", () => {
   });
 
   it("draws options from the whole region, not just the batch", () => {
-    const session = beginQuiz(startSession({ region: "west", progress: {} }), rng());
+    const session = beginQuiz(startSession({ scope: "west", progress: {} }), rng());
     const random = rng();
     const batchIds = new Set(session.batch.map((c) => c.id));
     const optionIds = new Set<string>();
@@ -227,14 +227,14 @@ describe("the quiz loop", () => {
   });
 
   it("carries prior progress in, so a half-learned batch is shorter", () => {
-    const fresh = startSession({ region: "west", progress: {} });
+    const fresh = startSession({ scope: "west", progress: {} });
     let progress: Progress = {};
     for (const country of fresh.batch) {
       progress = recordAnswer(progress, country.id, "FLAG_TO_COUNTRY", true, 1);
       progress = recordAnswer(progress, country.id, "FLAG_TO_COUNTRY", true, 2);
     }
 
-    const resumed = beginQuiz(startSession({ region: "west", progress }), rng());
+    const resumed = beginQuiz(startSession({ scope: "west", progress }), rng());
     expect(sessionTotals(resumed)).toEqual({ learned: 5, total: 10 });
     expect(play(resumed, () => true).steps).toBe(10);
   });
@@ -242,7 +242,7 @@ describe("the quiz loop", () => {
 
 describe("answerCurrent", () => {
   it("ignores a second answer while feedback is showing", () => {
-    const session = beginQuiz(startSession({ region: "west", progress: {} }), rng());
+    const session = beginQuiz(startSession({ scope: "west", progress: {} }), rng());
     const answered = answerCurrent(session, session.current!.correctIndex, 1000);
     const again = answerCurrent(answered, 0, 2000);
     expect(again).toBe(answered);
@@ -250,7 +250,7 @@ describe("answerCurrent", () => {
   });
 
   it("does not mutate the session it is given", () => {
-    const session = beginQuiz(startSession({ region: "west", progress: {} }), rng());
+    const session = beginQuiz(startSession({ scope: "west", progress: {} }), rng());
     const answered = answerCurrent(session, session.current!.correctIndex, 1000);
     expect(session.answer).toBeNull();
     expect(session.asked).toBe(0);
@@ -260,7 +260,7 @@ describe("answerCurrent", () => {
 
 describe("advance", () => {
   it("does nothing until an answer has been given", () => {
-    const session = beginQuiz(startSession({ region: "west", progress: {} }), rng());
+    const session = beginQuiz(startSession({ scope: "west", progress: {} }), rng());
     expect(advance(session, rng())).toBe(session);
   });
 });
@@ -269,5 +269,55 @@ describe("feedbackDelay", () => {
   it("is 400ms for correct and 1500ms for wrong", () => {
     expect(feedbackDelay({ chosenIndex: 0, wasCorrect: true })).toBe(400);
     expect(feedbackDelay({ chosenIndex: 0, wasCorrect: false })).toBe(1500);
+  });
+});
+
+describe("review sessions", () => {
+  it("draws its batch from every region, not one", () => {
+    const west = countriesInRegion("west");
+    let progress: Progress = {};
+    // Learn all of west, so the neediest countries lie elsewhere.
+    for (const country of west) {
+      for (const type of ["FLAG_TO_COUNTRY", "COUNTRY_TO_CAPITAL"] as const) {
+        progress = recordAnswer(progress, country.id, type, true, 1);
+        progress = recordAnswer(progress, country.id, type, true, 2);
+      }
+    }
+
+    const batch = selectBatch("review", progress);
+    expect(batch).toHaveLength(5);
+    for (const country of batch) expect(country.region).not.toBe("west");
+  });
+
+  it("still asks four same-region options for each country", () => {
+    const session = beginQuiz(startSession({ scope: "review", progress: {} }), rng());
+    const random = rng();
+    let current = session;
+
+    while (current.phase !== "complete") {
+      const question = current.current!;
+      const answerRegion = COUNTRIES.find((c) => c.id === question.countryId)!.region;
+      for (const option of question.options) {
+        expect(COUNTRIES.find((c) => c.id === option.countryId)!.region).toBe(
+          answerRegion,
+        );
+      }
+      current = answerCurrent(current, question.correctIndex, (current.asked + 1) * 1000);
+      current = advance(current, random);
+    }
+  });
+
+  it("completes like any other session", () => {
+    const session = beginQuiz(startSession({ scope: "review", progress: {} }), rng());
+    const { session: finished, steps } = play(session, () => true);
+    expect(finished.phase).toBe("complete");
+    expect(steps).toBe(20);
+  });
+
+  it("shrinks the global review queue when it finishes", () => {
+    const before = reviewQueue({}, COUNTRIES).length;
+    const session = beginQuiz(startSession({ scope: "review", progress: {} }), rng());
+    const { session: finished } = play(session, () => true);
+    expect(reviewQueue(finished.progress, COUNTRIES).length).toBe(before - 10);
   });
 });

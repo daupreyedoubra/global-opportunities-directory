@@ -1,10 +1,19 @@
 import { notFound } from "next/navigation";
 import { isRegion } from "@/lib/countries";
-import { REGION_LABELS, REGIONS } from "@/lib/types";
+import { REGION_LABELS, REGIONS, type LearnScope } from "@/lib/types";
 import { LearnSession } from "./learn-session";
 
+/**
+ * One route, two modes: a region, or "review" for the queue across all of
+ * Africa. Both run the same screen and the same loop.
+ */
+function toScope(value: string): LearnScope | null {
+  if (value === "review") return "review";
+  return isRegion(value) ? value : null;
+}
+
 export function generateStaticParams() {
-  return REGIONS.map((region) => ({ region }));
+  return [...REGIONS, "review"].map((region) => ({ region }));
 }
 
 export async function generateMetadata({
@@ -13,8 +22,11 @@ export async function generateMetadata({
   params: Promise<{ region: string }>;
 }) {
   const { region } = await params;
-  if (!isRegion(region)) return { title: "Atlas" };
-  return { title: `${REGION_LABELS[region]} — Atlas` };
+  const scope = toScope(region);
+  if (!scope) return { title: "Atlas" };
+  return {
+    title: scope === "review" ? "Review — Atlas" : `${REGION_LABELS[scope]} — Atlas`,
+  };
 }
 
 export default async function LearnPage({
@@ -23,6 +35,7 @@ export default async function LearnPage({
   params: Promise<{ region: string }>;
 }) {
   const { region } = await params;
-  if (!isRegion(region)) notFound();
-  return <LearnSession region={region} />;
+  const scope = toScope(region);
+  if (!scope) notFound();
+  return <LearnSession scope={scope} />;
 }

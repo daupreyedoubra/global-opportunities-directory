@@ -1,13 +1,13 @@
-import { countriesInRegion } from "./countries";
+import { COUNTRIES, countriesInRegion } from "./countries";
 import { isLearned, getStats, recordAnswer, reviewQueue } from "./memory";
 import { generateQuestion } from "./quiz";
 import type { Rng } from "./random";
 import type {
   Country,
+  LearnScope,
   Progress,
   Question,
   QuestionType,
-  Region,
 } from "./types";
 import { QUESTION_TYPES } from "./types";
 
@@ -22,7 +22,7 @@ export interface SessionAnswer {
 }
 
 export interface Session {
-  region: Region;
+  scope: LearnScope;
   phase: SessionPhase;
   /** The countries this session is about. */
   batch: Country[];
@@ -39,17 +39,23 @@ export interface Session {
   correct: number;
 }
 
+/** Every country a scope covers: one region, or all of Africa for review. */
+export function scopeCountries(scope: LearnScope): Country[] {
+  return scope === "review" ? COUNTRIES : countriesInRegion(scope);
+}
+
 /**
- * The five countries this region owes us most: the review queue restricted to
- * the region, deduplicated to countries, oldest first. A fully learned region
- * falls back to its first five so the screen still works as practice.
+ * The five countries this scope owes us most: the review queue restricted to
+ * the scope, deduplicated to countries, oldest first. A scope with nothing
+ * outstanding falls back to its first five so the screen still works as
+ * practice.
  */
 export function selectBatch(
-  region: Region,
+  scope: LearnScope,
   progress: Progress,
   size = BATCH_SIZE,
 ): Country[] {
-  const countries = countriesInRegion(region);
+  const countries = scopeCountries(scope);
   const byId = new Map(countries.map((country) => [country.id, country]));
 
   const batch: Country[] = [];
@@ -91,15 +97,15 @@ export function sessionTotals(session: Session): {
 }
 
 export function startSession(params: {
-  region: Region;
+  scope: LearnScope;
   progress: Progress;
   size?: number;
 }): Session {
-  const { region, progress, size } = params;
+  const { scope, progress, size } = params;
   return {
-    region,
+    scope,
     phase: "study",
-    batch: selectBatch(region, progress, size),
+    batch: selectBatch(scope, progress, size),
     studyIndex: 0,
     progress,
     current: null,
@@ -140,9 +146,11 @@ export function nextQuestion(session: Session, rng: Rng): Session {
   const question = generateQuestion({
     country,
     type: head.type,
-    // Distractors come from the whole region, not just the batch of five —
-    // otherwise the same four names cycle all session.
-    pool: countriesInRegion(session.region),
+    // Distractors come from the answer's own region, not just the batch of
+    // five — otherwise the same four names cycle all session. In a review
+    // session the batch spans regions, so this is per question, not per
+    // session.
+    pool: countriesInRegion(country.region),
     rng,
     avoidIndex: session.lastCorrectIndex,
   });

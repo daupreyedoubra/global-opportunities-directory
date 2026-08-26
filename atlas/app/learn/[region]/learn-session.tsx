@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Flag } from "@/components/flag";
 import { QuizOption } from "@/components/quiz-option";
+import { useProgress } from "@/components/progress-provider";
 import { createRng, type Rng } from "@/lib/random";
 import {
   advance,
@@ -14,40 +15,65 @@ import {
   startSession,
   type Session,
 } from "@/lib/session";
-import { REGION_LABELS, type Region } from "@/lib/types";
+import { REGION_LABELS, type LearnScope } from "@/lib/types";
 
-export function LearnSession({ region }: { region: Region }) {
+const SCOPE_LABELS: Record<LearnScope, string> = {
+  ...REGION_LABELS,
+  review: "Review",
+};
+
+export function LearnSession({ scope }: { scope: LearnScope }) {
+  const { progress, ready, saveProgress } = useProgress();
   // One RNG for the life of the screen, created on the client so the server
   // and client never disagree about option order.
   const rngRef = useRef<Rng | null>(null);
   const getRng = () => (rngRef.current ??= createRng());
 
-  const [session, setSession] = useState<Session>(() =>
-    startSession({ region, progress: {} }),
-  );
+  // The batch is chosen once, from whatever progress had been stored when the
+  // screen opened. Later saves must not reshuffle it mid-session.
+  const [session, setSession] = useState<Session | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    setSession((current) => current ?? startSession({ scope, progress }));
+    // progress is deliberately not a dependency: this seeds the session once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, scope]);
+
+  // Persist after every answer, so a session abandoned halfway still counts
+  // for what it got right. Same reference on mount, so this no-ops until the
+  // first answer.
+  const sessionProgress = session?.progress;
+  useEffect(() => {
+    if (sessionProgress) saveProgress(sessionProgress);
+  }, [sessionProgress, saveProgress]);
 
   const advanceAfterFeedback = useCallback(() => {
-    setSession((current) => advance(current, getRng()));
+    setSession((current) => (current ? advance(current, getRng()) : current));
   }, []);
 
   // Feedback advances on a timer, never on a tap.
+  const answer = session?.answer ?? null;
   useEffect(() => {
-    if (!session.answer) return;
-    const timer = setTimeout(advanceAfterFeedback, feedbackDelay(session.answer));
+    if (!answer) return;
+    const timer = setTimeout(advanceAfterFeedback, feedbackDelay(answer));
     return () => clearTimeout(timer);
-  }, [session.answer, advanceAfterFeedback]);
+  }, [answer, advanceAfterFeedback]);
+
+  if (!session) return <div className="min-h-dvh" />;
 
   if (session.phase === "study") {
     return (
       <StudyCard
         session={session}
-        onNext={() => setSession((current) => nextStudyCard(current, getRng()))}
+        onNext={() =>
+          setSession((current) => (current ? nextStudyCard(current, getRng()) : current))
+        }
       />
     );
   }
 
   if (session.phase === "complete") {
-    return <SessionComplete session={session} region={region} />;
+    return <SessionComplete session={session} scope={scope} />;
   }
 
   const question = session.current;
@@ -84,7 +110,9 @@ export function LearnSession({ region }: { region: Region }) {
             state={optionState(session, index)}
             disabled={session.answer !== null}
             onSelect={() =>
-              setSession((current) => answerCurrent(current, index, Date.now()))
+              setSession((current) =>
+                current ? answerCurrent(current, index, Date.now()) : current,
+              )
             }
           />
         ))}
@@ -159,10 +187,10 @@ function StudyCard({
 
 function SessionComplete({
   session,
-  region,
+  scope,
 }: {
   session: Session;
-  region: Region;
+  scope: LearnScope;
 }) {
   const accuracy =
     session.asked === 0 ? 0 : Math.round((session.correct / session.asked) * 100);
@@ -170,7 +198,7 @@ function SessionComplete({
   return (
     <div className="flex min-h-dvh flex-col justify-center px-6 py-16">
       <h1 className="text-3xl font-semibold tracking-tight">
-        {REGION_LABELS[region]} — five learned
+        {SCOPE_LABELS[scope]} — {session.batch.length} learned
       </h1>
       <dl className="mt-8 flex gap-10">
         <div>

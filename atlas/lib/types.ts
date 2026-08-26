@@ -56,3 +56,9 @@ export interface ReviewItem {
   type: QuestionType;
   stats: ItemStats;
 }
+
+/**
+ * What a learn session covers: one region, or the review queue across all of
+ * Africa. Both run the same screen and the same loop.
+ */
+export type LearnScope = Region | "review";
