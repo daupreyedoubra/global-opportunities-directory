@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Flag } from "@/components/flag";
 import { QuizOption } from "@/components/quiz-option";
 import { useProgress } from "@/components/progress-provider";
@@ -24,6 +25,15 @@ const SCOPE_LABELS: Record<LearnScope, string> = {
 
 export function LearnSession({ scope }: { scope: LearnScope }) {
   const { progress, ready, saveProgress } = useProgress();
+
+  // "Review these" from Africa 60 arrives as ?ids=a,b,c. Read on the client so
+  // the page stays static and works offline.
+  const searchParams = useSearchParams();
+  const idsParam = searchParams.get("ids");
+  const only = useMemo(
+    () => (idsParam ? idsParam.split(",").filter(Boolean) : undefined),
+    [idsParam],
+  );
   // One RNG for the life of the screen, created on the client so the server
   // and client never disagree about option order.
   const rngRef = useRef<Rng | null>(null);
@@ -34,10 +44,10 @@ export function LearnSession({ scope }: { scope: LearnScope }) {
   const [session, setSession] = useState<Session | null>(null);
   useEffect(() => {
     if (!ready) return;
-    setSession((current) => current ?? startSession({ scope, progress }));
+    setSession((current) => current ?? startSession({ scope, progress, only }));
     // progress is deliberately not a dependency: this seeds the session once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, scope]);
+  }, [ready, scope, only]);
 
   // Persist after every answer, so a session abandoned halfway still counts
   // for what it got right. Same reference on mount, so this no-ops until the

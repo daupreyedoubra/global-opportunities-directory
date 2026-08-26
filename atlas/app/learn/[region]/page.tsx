@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { isRegion } from "@/lib/countries";
 import { REGION_LABELS, REGIONS, type LearnScope } from "@/lib/types";
 import { LearnSession } from "./learn-session";
@@ -37,5 +38,10 @@ export default async function LearnPage({
   const { region } = await params;
   const scope = toScope(region);
   if (!scope) notFound();
-  return <LearnSession scope={scope} />;
+  return (
+    // useSearchParams needs a boundary for the page to stay statically rendered.
+    <Suspense fallback={<div className="min-h-dvh" />}>
+      <LearnSession scope={scope} />
+    </Suspense>
+  );
 }

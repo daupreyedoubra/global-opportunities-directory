@@ -43,7 +43,7 @@ export function HomeScreen() {
         })}
       </ul>
 
-      <div className="mt-8">
+      <div className="mt-8 flex flex-col gap-3">
         <Link
           href="/learn/review"
           aria-disabled={queueCount === 0}
@@ -55,6 +55,13 @@ export function HomeScreen() {
         >
           <span>Review</span>
           <span className="tabular-nums">{queueCount}</span>
+        </Link>
+
+        <Link
+          href="/speed"
+          className="flex min-h-[56px] items-center rounded-lg border border-line bg-surface px-4 text-lg"
+        >
+          Africa 60
         </Link>
       </div>
     </main>

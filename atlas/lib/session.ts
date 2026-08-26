@@ -54,8 +54,13 @@ export function selectBatch(
   scope: LearnScope,
   progress: Progress,
   size = BATCH_SIZE,
+  /** Restrict to these country ids — how "Review these" from Africa 60 works. */
+  only?: readonly string[],
 ): Country[] {
-  const countries = scopeCountries(scope);
+  const allowed = only ? new Set(only) : null;
+  const countries = scopeCountries(scope).filter(
+    (country) => !allowed || allowed.has(country.id),
+  );
   const byId = new Map(countries.map((country) => [country.id, country]));
 
   const batch: Country[] = [];
@@ -100,12 +105,13 @@ export function startSession(params: {
   scope: LearnScope;
   progress: Progress;
   size?: number;
+  only?: readonly string[];
 }): Session {
-  const { scope, progress, size } = params;
+  const { scope, progress, size, only } = params;
   return {
     scope,
     phase: "study",
-    batch: selectBatch(scope, progress, size),
+    batch: selectBatch(scope, progress, size, only),
     studyIndex: 0,
     progress,
     current: null,

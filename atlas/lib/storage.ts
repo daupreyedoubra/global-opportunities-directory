@@ -7,6 +7,7 @@ import { QUESTION_TYPES, type ItemStats, type Progress } from "./types";
  * misread. Anything that fails sanitiseProgress is dropped, not repaired.
  */
 export const PROGRESS_KEY = "atlas:progress:v1";
+export const BEST_SPEED_KEY = "atlas:best-speed:v1";
 
 const VALID_KEYS = new Set(
   COUNTRIES.flatMap((country) =>
@@ -90,4 +91,32 @@ export async function clearProgress(): Promise<void> {
   } catch {
     // Ignore.
   }
+}
+
+/** Best Africa 60 score. Anything that is not a sane count reads as zero. */
+export function sanitiseBestSpeed(raw: unknown): number {
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 0) return 0;
+  return raw;
+}
+
+export async function loadBestSpeed(): Promise<number> {
+  if (!storageAvailable()) return 0;
+  try {
+    return sanitiseBestSpeed(await get(BEST_SPEED_KEY));
+  } catch {
+    return 0;
+  }
+}
+
+/** Writes only when the score actually beats what is stored. */
+export async function saveBestSpeed(score: number): Promise<number> {
+  const best = await loadBestSpeed();
+  if (score <= best) return best;
+  if (!storageAvailable()) return score;
+  try {
+    await set(BEST_SPEED_KEY, score);
+  } catch {
+    // Ignore: a failed write must not interrupt the end card.
+  }
+  return score;
 }
