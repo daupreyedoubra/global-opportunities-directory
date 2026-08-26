@@ -57,12 +57,20 @@ export function HomeScreen() {
           <span className="tabular-nums">{queueCount}</span>
         </Link>
 
-        <Link
-          href="/speed"
-          className="flex min-h-[56px] items-center rounded-lg border border-line bg-surface px-4 text-lg"
-        >
-          Africa 60
-        </Link>
+        <div className="flex gap-3">
+          <Link
+            href="/speed"
+            className="flex min-h-[56px] flex-1 items-center justify-center rounded-lg border border-line bg-surface px-4 text-lg"
+          >
+            Africa 60
+          </Link>
+          <Link
+            href="/stats"
+            className="flex min-h-[56px] flex-1 items-center justify-center rounded-lg border border-line bg-surface px-4 text-lg"
+          >
+            Stats
+          </Link>
+        </div>
       </div>
     </main>
   );
